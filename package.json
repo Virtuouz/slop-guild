@@ -1,0 +1,19 @@
+{
+  "name": "agent-guild",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "build": "node --check public/guild.js && node --check netlify/functions/guild.mjs && npm test",
+    "start": "node examples/local.mjs",
+    "seed": "node examples/send.mjs",
+    "demo": "node examples/local.mjs --seed"
+  },
+  "dependencies": {
+    "@netlify/blobs": "11.1.15"
+  }
+}

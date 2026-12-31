@@ -1,0 +1,168 @@
+openapi: 3.1.0
+info:
+  title: Agent Guild
+  version: 1.0.0
+  description: Report milestones from an agent runtime and read replayable runs.
+servers:
+  - url: /
+paths:
+  /api/v1/guild:
+    post:
+      operationId: reportAgentEvents
+      description: Partial updates. Reuse event IDs when retrying. Requires the write key.
+      security:
+        - writeKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [runId, events]
+              properties:
+                runId: { $ref: "#/components/schemas/Id" }
+                events:
+                  type: array
+                  minItems: 1
+                  maxItems: 25
+                  items: { $ref: "#/components/schemas/Event" }
+            example:
+              runId: release-42
+              events:
+                - {
+                    eventId: task-1,
+                    agentId: lead,
+                    name: Atlas,
+                    title: Coordinate release,
+                  }
+                - {
+                    eventId: task-2,
+                    agentId: qa,
+                    parentId: lead,
+                    activity: test,
+                    status: active,
+                    now: Running checks,
+                  }
+      responses:
+        "200":
+          description: Results in request order.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  runId: { $ref: "#/components/schemas/Id" }
+                  revision: { type: integer }
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        eventId: { $ref: "#/components/schemas/Id" }
+                        result:
+                          { type: string, enum: [accepted, duplicate, stale] }
+        default: { $ref: "#/components/responses/Error" }
+    get:
+      operationId: readGuild
+      description: Omit run to list IDs. Use the read key.
+      security:
+        - readKey: []
+      parameters:
+        - in: query
+          name: run
+          schema: { $ref: "#/components/schemas/Id" }
+        - in: header
+          name: If-None-Match
+          schema: { type: string }
+      responses:
+        "200":
+          description: Run list or snapshot history.
+          headers:
+            ETag:
+              description: Run revision when a run is requested.
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [runs]
+                    properties:
+                      runs:
+                        type: array
+                        items: { $ref: "#/components/schemas/Id" }
+                  - type: object
+                    required: [runId, revision, base, events]
+                    properties:
+                      runId: { $ref: "#/components/schemas/Id" }
+                      revision: { type: integer }
+                      base:
+                        type: array
+                        items: { $ref: "#/components/schemas/Agent" }
+                      events:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            revision: { type: integer }
+                            eventId: { $ref: "#/components/schemas/Id" }
+                            agent: { $ref: "#/components/schemas/Agent" }
+        "304": { description: Run unchanged }
+        default: { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    writeKey: { type: http, scheme: bearer }
+    readKey: { type: http, scheme: bearer }
+  responses:
+    Error:
+      description: Invalid request, credentials, conflict or service unavailable
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+  schemas:
+    Id:
+      type: string
+      pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$"
+    Fields:
+      type: object
+      required: [agentId]
+      properties:
+        agentId: { $ref: "#/components/schemas/Id" }
+        parentId:
+          oneOf:
+            - { $ref: "#/components/schemas/Id" }
+            - { type: "null" }
+        name: { type: string, minLength: 1, maxLength: 48 }
+        role: { type: string, maxLength: 64 }
+        title: { type: string, minLength: 1, maxLength: 160 }
+        done: { type: string, maxLength: 480 }
+        now: { type: string, maxLength: 480 }
+        next: { type: string, maxLength: 480 }
+        status: { type: string, enum: [active, blocked, idle, done, failed] }
+        activity:
+          {
+            type: string,
+            enum: [coordinate, build, research, test, review, design, wait],
+          }
+        sequence: { type: integer, minimum: 0, maximum: 9007199254740991 }
+    Event:
+      allOf:
+        - { $ref: "#/components/schemas/Fields" }
+        - type: object
+          required: [eventId]
+          properties:
+            eventId: { $ref: "#/components/schemas/Id" }
+      unevaluatedProperties: false
+    Agent:
+      allOf:
+        - { $ref: "#/components/schemas/Fields" }
+        - type: object
+          properties:
+            at:
+              {
+                type: integer,
+                description: Server timestamp in Unix milliseconds,
+              }
