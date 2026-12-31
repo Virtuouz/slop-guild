@@ -141,7 +141,12 @@ components:
         done: { type: string, maxLength: 480 }
         now: { type: string, maxLength: 480 }
         next: { type: string, maxLength: 480 }
-        status: { type: string, enum: [active, blocked, idle, done, failed] }
+        status:
+          {
+            type: string,
+            enum: [active, blocked, idle, done, failed, retired],
+            description: "retired removes the agent from the run and frees its place",
+          }
         activity:
           {
             type: string,
