@@ -687,7 +687,9 @@ function render(n, animate = false) {
   position = Math.min(current.events.length, n);
   let rows = new Map(current.base.map((a) => [a.agentId, a]));
   let events = current.events.slice(0, position);
-  for (const e of events) rows.set(e.agent.agentId, e.agent);
+  for (const e of events)
+    if (e.agent.status === "retired") rows.delete(e.agent.agentId);
+    else rows.set(e.agent.agentId, e.agent);
   const list = Array.from(rows.values()).sort(
     (a, b) => Number(!!a.parentId) - Number(!!b.parentId),
   );
@@ -703,6 +705,7 @@ function render(n, animate = false) {
     next: a.next || "No next step reported.",
   }));
   log = events
+    .filter(({ agent: a }) => ids.has(a.agentId))
     .map(({ agent: a, revision }) => [
       ids.get(a.agentId),
       a.now || a.done || a.title,
